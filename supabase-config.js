@@ -211,3 +211,63 @@ const db = {
 // 전역 객체로 내보내기
 window.supabaseClient = supabaseClient;
 window.db = db; 
+// ── 사이트 로고·파비콘 (관리자 > 로고·아이콘에서 변경) ─────────────────────
+// 변경한 이미지 주소는 site_settings 테이블에 저장되고, 마지막 값은 localStorage에 남겨
+// 다음 방문 때 깜빡임 없이 바로 적용합니다. 설정이 없으면 기본 logo.png를 그대로 씁니다.
+window.SiteBranding = (function () {
+  const CACHE_KEY = 'sdn_branding';
+  const DEFAULT_LOGO = 'shindongtan/resource/logo.png';
+
+  function readCache() {
+    try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch (e) { return {}; }
+  }
+
+  function setIcons(href) {
+    document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]').forEach(l => l.remove());
+    [['icon', 'image/png'], ['apple-touch-icon', null]].forEach(([rel, type]) => {
+      const link = document.createElement('link');
+      link.rel = rel;
+      if (type) link.type = type;
+      link.href = href;
+      document.head.appendChild(link);
+    });
+  }
+
+  // root 안의 로고 이미지를 교체하고, 파비콘을 설정합니다.
+  function apply(root, settings) {
+    const s = settings || readCache();
+    if (s.logo) {
+      (root || document).querySelectorAll('img[data-site-logo], img[src$="' + DEFAULT_LOGO + '"]').forEach(img => {
+        img.setAttribute('data-site-logo', '');
+        if (img.getAttribute('src') !== s.logo) img.src = s.logo;
+      });
+    }
+    const icon = s.favicon || s.logo;
+    if (icon && document.head.getAttribute('data-icon') !== icon) {
+      document.head.setAttribute('data-icon', icon);
+      setIcons(icon);
+    }
+  }
+
+  async function fetchSettings() {
+    const { data, error } = await supabaseClient
+      .from('site_settings').select('key,value').in('key', ['logo_url', 'favicon_url']);
+    if (error) throw error;
+    const map = {};
+    (data || []).forEach(r => { map[r.key] = r.value; });
+    return { logo: map.logo_url || '', favicon: map.favicon_url || '' };
+  }
+
+  // 서버에서 최신 값을 가져와 캐시하고 적용합니다.
+  async function refresh() {
+    try {
+      const s = await fetchSettings();
+      localStorage.setItem(CACHE_KEY, JSON.stringify(s));
+      // 설정이 해제된 경우(기본값 복귀)에는 새로고침 때 기본 로고로 돌아옵니다.
+      apply(document, s);
+      return s;
+    } catch (e) { console.warn('로고 설정을 불러오지 못했습니다:', e); return readCache(); }
+  }
+
+  return { apply, refresh, readCache, fetchSettings };
+})();

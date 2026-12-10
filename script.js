@@ -313,6 +313,7 @@ async function loadComponent(selector, url, callback) {
   const cached = sessionStorage.getItem(cacheKey);
   if (cached) {
     element.innerHTML = cached;
+    if (window.SiteBranding) SiteBranding.apply(element);
     if (callback) callback();
     return;
   }
@@ -323,6 +324,7 @@ async function loadComponent(selector, url, callback) {
       const html = await response.text();
       try { sessionStorage.setItem(cacheKey, html); } catch(e) {}
       element.innerHTML = html;
+      if (window.SiteBranding) SiteBranding.apply(element);
       if (callback) callback();
     } else {
       console.error(`'${url}' 파일 로드 실패:`, response.statusText);
@@ -923,6 +925,9 @@ document.addEventListener('DOMContentLoaded', async function() {
 
   clearTimeout(_loaderGuard);
   hidePageLoader();
+
+  // 관리자가 바꾼 로고·파비콘 반영 (캐시값은 이미 적용됨, 여기서 최신값 확인)
+  if (window.SiteBranding) { SiteBranding.apply(document); SiteBranding.refresh(); }
 
   // 3. 공통 UI 컴포넌트 초기화
   initScrollEffects();

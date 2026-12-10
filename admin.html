@@ -293,6 +293,17 @@
         margin-bottom: 2rem;
         box-shadow: 0 4px 15px rgba(0,0,0,0.05);
     }
+    /* 로고·아이콘 변경 */
+    .branding-help { margin: -0.75rem 0 1.25rem; color: #6b7280; font-size: 0.95rem; line-height: 1.5; }
+    .branding-row { display: flex; gap: 1.5rem; align-items: flex-start; flex-wrap: wrap; }
+    .branding-preview { background: repeating-conic-gradient(#f3f4f6 0% 25%, #fff 0% 50%) 0 0 / 16px 16px; border: 1px solid #e5e7eb; border-radius: 10px; display: flex; align-items: center; justify-content: center; padding: 12px; }
+    .branding-preview-logo { width: 280px; height: 130px; }
+    .branding-preview-icon { width: 96px; height: 96px; }
+    .branding-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .branding-controls { flex: 1; min-width: 240px; }
+    .branding-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.9rem; }
+    .branding-status { margin: 0.75rem 0 0; font-size: 0.9rem; color: #6b7280; }
+    @media (max-width: 600px) { .branding-preview-logo { width: 100%; } }
     .admin-card h3 { font-size: 1.3rem; margin-top: 0; margin-bottom: 1.5rem; color: #334a6c; }
     
     .admin-form .form-group { margin-bottom: 1.5rem; }
@@ -3736,6 +3747,7 @@
       <button class="tab-link" data-tab="tab-notice">공지사항<span class="tab-suffix"> 관리</span></button>
       <button class="tab-link" data-tab="tab-faq">FAQ<span class="tab-suffix"> 관리</span></button>
       <button class="tab-link" data-tab="tab-popups">팝업<span class="tab-suffix"> 관리</span></button>
+      <button class="tab-link" data-tab="tab-branding">로고·아이콘<span class="tab-suffix"> 변경</span></button>
     </div>
 
     <!-- 강사진 관리 탭 -->
@@ -3892,6 +3904,41 @@
           <button id="add-popup-btn" class="button-primary list-add-btn"><i class="fas fa-plus"></i> 팝업 추가</button>
         </div>
         <div id="popup-list"></div>
+      </div>
+    </div>
+
+    <!-- 로고·아이콘 변경 탭 -->
+    <div id="tab-branding" class="tab-content">
+      <div class="admin-card">
+        <h3>홈페이지 로고</h3>
+        <p class="branding-help">상단 메뉴와 관리자 로그인 화면에 표시됩니다. 배경이 투명한 PNG를 권장합니다.</p>
+        <div class="branding-row">
+          <div class="branding-preview branding-preview-logo"><img id="branding-logo-preview" alt="현재 로고"></div>
+          <div class="branding-controls">
+            <input type="file" id="branding-logo-file" accept="image/*">
+            <div class="branding-actions">
+              <button type="button" id="branding-logo-save" class="button-primary">로고 저장</button>
+              <button type="button" id="branding-logo-reset" class="button-secondary">기본 로고로 되돌리기</button>
+            </div>
+            <p id="branding-logo-status" class="branding-status"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="admin-card">
+        <h3>파비콘 (브라우저 탭 아이콘)</h3>
+        <p class="branding-help">정사각형 이미지를 권장합니다. 따로 올리지 않으면 위의 로고를 그대로 사용합니다. 저장 후 브라우저에는 반영까지 시간이 걸릴 수 있습니다.</p>
+        <div class="branding-row">
+          <div class="branding-preview branding-preview-icon"><img id="branding-favicon-preview" alt="현재 파비콘"></div>
+          <div class="branding-controls">
+            <input type="file" id="branding-favicon-file" accept="image/*">
+            <div class="branding-actions">
+              <button type="button" id="branding-favicon-save" class="button-primary">파비콘 저장</button>
+              <button type="button" id="branding-favicon-reset" class="button-secondary">로고와 같게 되돌리기</button>
+            </div>
+            <p id="branding-favicon-status" class="branding-status"></p>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -4237,6 +4284,7 @@
   <script src="supabase-config.js"></script>
   <script src="gallery-thumbs.js"></script>
   <script src="admin.js"></script>
+  <script src="admin-branding.js"></script>
   <!-- Quill Editor JS -->
   <script src="https://cdn.quilljs.com/1.3.7/quill.min.js"></script>
   <script>
