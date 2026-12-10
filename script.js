@@ -926,6 +926,18 @@ document.addEventListener('DOMContentLoaded', async function() {
   clearTimeout(_loaderGuard);
   hidePageLoader();
 
+  // 스크롤하면 상단 메뉴를 조금 낮추고 옅은 그림자 표시 (style.css .is-scrolled)
+  const headerEl = document.querySelector('header.header');
+  if (headerEl) {
+    let scrolled = null;
+    const onScroll = () => {
+      const now = window.scrollY > 8;
+      if (now !== scrolled) { scrolled = now; headerEl.classList.toggle('is-scrolled', now); }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  }
+
   // 관리자가 바꾼 로고·파비콘 반영 (캐시값은 이미 적용됨, 여기서 최신값 확인)
   if (window.SiteBranding) { SiteBranding.apply(document); SiteBranding.refresh(); }
 

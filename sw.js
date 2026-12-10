@@ -1,6 +1,6 @@
 // 신동탄간호학원 Service Worker
 // 캐시 버전 — CSS/JS/공통 HTML 변경 시 숫자를 올려주세요
-const CACHE_VER = 'sdn-sw-v32';
+const CACHE_VER = 'sdn-sw-v33';
 
 // 설치 시 즉시 캐시할 핵심 파일
 const PRECACHE = [
@@ -8,6 +8,7 @@ const PRECACHE = [
   './common-pages.css',
   './script.js',
   './supabase-config.js',
+  './site-branding.js',
   './header.html',
   './footer.html',
   './page-hero.html',
