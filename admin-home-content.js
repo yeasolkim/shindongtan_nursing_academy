@@ -188,10 +188,7 @@
     }
 
     // ── 화면 그리기 ───────────────────────────────────────────────
-    const status = el('p', { class: 'branding-status' });
-    const saveBtn = el('button', { type: 'button', class: 'button-primary', text: '홈 화면 저장' });
-    const cancelBtn = el('button', { type: 'button', class: 'button-secondary', text: '변경 취소' });
-    const resetBtn = el('button', { type: 'button', class: 'button-secondary', text: '처음 내용으로 되돌리기' });
+    // 저장·취소는 탭 아래 공통 바(admin-branding.js)에서 한 번에 처리합니다.
     const body = el('div');
 
     function render() {
@@ -207,27 +204,19 @@
             group('SNS 바로가기', '맨 아래 카카오톡·인스타그램 등 버튼', socialEditor()),
         ];
         groups.forEach((g, i) => { if (open.length) g.open = open[i]; body.appendChild(g); });
-        updateStatus();
     }
 
     const isDirty = () => JSON.stringify(state) !== JSON.stringify(withDefaults(savedHome));
 
-    function updateStatus() {
-        const dirty = isDirty();
-        status.textContent = dirty ? '저장하지 않은 변경이 있습니다. 오른쪽 미리보기에서 확인한 뒤 저장하세요.'
-            : (savedHome ? '직접 고친 홈 화면 내용을 사용 중입니다.' : '처음 홈페이지 내용을 그대로 사용 중입니다.');
-        status.classList.toggle('hc-dirty', dirty);
-        cancelBtn.disabled = !dirty;
-        resetBtn.disabled = !savedHome;
-    }
+    // 미리보기에는 변경 여부와 상관없이 항상 현재 편집 상태를 보냄
+    function syncPreviewState() { window.__homeEditing = clone(state); }
 
     function changed() {
-        window.__homeDraft = isDirty() ? clone(state) : null;
-        updateStatus();
-        if (window.HomePreview) HomePreview.apply();
+        syncPreviewState();
+        if (window.HomePreview) HomePreview.changed();
     }
 
-    // 저장 전 정리: 빈 줄 제거, 잘못된 주소 확인
+    // 저장 전 정리: 빈 줄 제거
     function cleaned() {
         const c = clone(state);
         c.hero.stats = c.hero.stats.filter(s => String(s.label || '').trim() || String(s.desc || '').trim());
@@ -236,61 +225,40 @@
         c.social.items = c.social.items.filter(x => String(x.name || '').trim());
         return c;
     }
-    function badUrls(c) {
-        const urls = [].concat(c.hero.buttons, c.links, c.social.items).map(x => String(x.url || '').trim());
-        return urls.filter(u => !u || HC.safeUrl(u) === '#');
+    function validate() {
+        const c = cleaned();
+        const items = [].concat(c.hero.buttons, c.links, c.social.items);
+        const bad = items.filter(x => { const u = String(x.url || '').trim(); return !u || HC.safeUrl(u) === '#'; });
+        if (bad.length) return '연결 주소가 비어 있거나 잘못된 항목이 있습니다: ' + bad.map(x => x.text || x.title || x.name).join(', ');
+        return null;
     }
 
-    saveBtn.addEventListener('click', () => HomePreview.withButton(saveBtn, async () => {
-        const c = cleaned();
-        if (badUrls(c).length) { toast('연결 주소가 비어 있거나 잘못된 버튼·카드가 있습니다. 확인해 주세요.', 'error'); return; }
-        try {
-            await HomePreview.setSettings({ home_content: JSON.stringify(c) });
-            window.__homeDraft = null;
-            await HomePreview.afterChange('홈 화면 내용을 저장했습니다. 홈페이지에 바로 반영됩니다.');
-        } catch (err) {
-            console.error(err);
-            toast(window.failMsg ? failMsg('저장에 실패했습니다.', err) : '저장에 실패했습니다.', 'error');
-        }
-    }));
-    cancelBtn.addEventListener('click', () => {
+    function resetTo(home) {
+        savedHome = home || null;
         state = withDefaults(savedHome);
-        window.__homeDraft = null;
+        syncPreviewState();
         render();
-        if (window.HomePreview) HomePreview.apply();
-    });
-    resetBtn.addEventListener('click', () => {
-        const run = async () => {
-            try {
-                await HomePreview.deleteSettings(['home_content']);
-                window.__homeDraft = null;
-                await HomePreview.afterChange('홈 화면을 처음 내용으로 되돌렸습니다.');
-            } catch (err) { console.error(err); toast('되돌리지 못했습니다. 다시 시도해 주세요.', 'error'); }
-        };
-        const ask = '홈 화면 글·버튼·순서를 처음 내용으로 되돌릴까요? 직접 고친 내용은 사라집니다.';
-        if (window.showConfirm) showConfirm(ask, run); else if (confirm(ask)) run();
-    });
+    }
+
+    // admin-branding.js 공통 저장 바에서 사용
+    window.HomeEditor = {
+        isDirty,
+        validate,
+        content: cleaned,
+        discard() { resetTo(savedHome); },
+        markSaved(home) { resetTo(home); },
+    };
 
     card.appendChild(el('h3', { text: '홈 화면 글·버튼·순서' }));
-    card.appendChild(el('p', { class: 'branding-help', text: '항목을 펼쳐 고치면 오른쪽 미리보기에 바로 보입니다. 저장을 눌러야 홈페이지에 반영됩니다.' }));
+    card.appendChild(el('p', { class: 'branding-help', text: '항목을 펼쳐 고치면 오른쪽 미리보기에 바로 보입니다.' }));
     card.appendChild(body);
-    card.appendChild(el('div', { class: 'branding-actions hc-actions' }, [saveBtn, cancelBtn, resetBtn]));
-    card.appendChild(status);
+    syncPreviewState();
     render();
 
-    // 탭을 열거나 저장한 뒤 서버 값으로 다시 그림 (저장 안 한 변경이 있으면 유지)
+    // 탭을 열 때 서버 값으로 다시 그림 (저장 안 한 변경이 있으면 유지)
     document.addEventListener('home-settings-loaded', e => {
-        const wasDirty = isDirty();
-        savedHome = e.detail && e.detail.home ? e.detail.home : null;
-        if (!wasDirty || !window.__homeDraft) {
-            state = withDefaults(savedHome);
-            window.__homeDraft = null;
-            render();
-        } else updateStatus();
-    });
-
-    // 저장하지 않고 나가려 할 때 경고
-    window.addEventListener('beforeunload', e => {
-        if (window.__homeDraft) { e.preventDefault(); e.returnValue = ''; }
+        const home = e.detail && e.detail.home ? e.detail.home : null;
+        if (!isDirty()) resetTo(home);
+        else savedHome = home;
     });
 })();

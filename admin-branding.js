@@ -131,13 +131,11 @@
     const savedPos = () => (savedHero().pos != null ? savedHero().pos : DEFAULT_HERO.pos);
     const heroPreviewUrl = hero => hero.sizes[Math.min(1, hero.sizes.length - 1)].url;
 
-    function setStatus(id, text) { $(id).textContent = text; }
-
-    function updatePosLabel() {
-        $('branding-hero-pos-value').textContent = '(' + $('branding-hero-pos').value + ')';
+    function updateHeroPos() {
         $('branding-hero-preview').style.objectPosition = '50% ' + $('branding-hero-pos').value + '%';
     }
 
+    // 저장 안 한 항목은 화면 값을 그대로 두고, 나머지는 서버 값으로 표시
     function showSaved() {
         const logo = saved.logo_url || DEFAULT_LOGO;
         if (!draft.logo) $('branding-logo-preview').src = logo;
@@ -145,14 +143,7 @@
         if (!draft.hero) $('branding-hero-preview').src = heroPreviewUrl(savedHero());
         if (draft.pos == null) $('branding-hero-pos').value = savedPos();
         if (draft.logoText == null) $('branding-logo-text').value = saved.logo_text || '';
-        updatePosLabel();
-
-        setStatus('branding-logo-status', saved.logo_url ? '직접 올린 로고를 사용 중입니다.' : '기본 로고를 사용 중입니다.');
-        setStatus('branding-favicon-status', saved.favicon_url ? '직접 올린 파비콘을 사용 중입니다.' : '로고를 파비콘으로 사용 중입니다.');
-        setStatus('branding-hero-status', saved.hero ? '직접 바꾼 메인 사진을 사용 중입니다.' : '기본 메인 사진을 사용 중입니다.');
-        $('branding-logo-reset').disabled = !saved.logo_url;
-        $('branding-favicon-reset').disabled = !saved.favicon_url;
-        $('branding-hero-reset').disabled = !saved.hero;
+        updateHeroPos();
     }
 
     async function load() {
@@ -163,6 +154,36 @@
         syncCache(saved);
         showSaved();
         document.dispatchEvent(new CustomEvent('home-settings-loaded', { detail: saved }));
+        changed();
+    }
+
+    // ── 바뀐 항목 / 저장 바 ───────────────────────────────────────
+    function changes() {
+        const list = [];
+        if (draft.hero || draft.pos != null) list.push('메인 사진');
+        if (draft.logo) list.push('로고');
+        if (draft.logoText != null) list.push('학원 이름');
+        if (draft.favicon) list.push('탭 아이콘');
+        if (window.HomeEditor && HomeEditor.isDirty()) list.push('글·버튼·순서');
+        return list;
+    }
+
+    function updateSaveBar() {
+        const list = changes();
+        const bar = $('home-save-bar');
+        bar.hidden = !list.length;
+        $('tab-branding').classList.toggle('has-save-bar', list.length > 0);
+        $('home-save-count').textContent = list.length ? '저장하지 않은 변경 ' + list.length + '개' : '';
+        $('home-save-list').textContent = list.length ? '· ' + list.join(', ') : '';
+        $('branding-hero-preview').parentElement.classList.toggle('is-changed', !!(draft.hero || draft.pos != null));
+        $('branding-logo-preview').parentElement.classList.toggle('is-changed', !!draft.logo);
+        $('branding-favicon-preview').parentElement.classList.toggle('is-changed', !!draft.favicon);
+    }
+
+    // 무엇이든 바뀌면 호출: 저장 바·미리보기 갱신
+    function changed() {
+        updateSaveBar();
+        applyPreview();
     }
 
     // ── 미리보기 ──────────────────────────────────────────────────
@@ -174,25 +195,23 @@
         const o = {};
         if (draft.logo) o.logo = draft.logo.url;
         if (draft.logoText != null) o.logoText = draft.logoText;
-        if (window.__homeDraft) o.home = window.__homeDraft; // 홈 화면 글·버튼·순서 (admin-home-content.js)
         if (draft.favicon) o.favicon = draft.favicon.url;
         if (draft.hero || draft.pos != null) {
             const base = draft.hero ? { sizes: [{ w: draft.hero.img.naturalWidth, url: draft.hero.url }] } : savedHero();
             o.hero = { sizes: base.sizes, pos: draft.pos != null ? draft.pos : savedPos() };
         }
+        // 홈 화면 글·버튼·순서: 변경이 없어도 현재 편집 상태를 보내야 숨겼다 다시 켠 경우에도 되돌아옴
+        if (window.__homeEditing) o.home = window.__homeEditing;
         return o;
     }
-    const hasDraft = () => Object.keys(previewOverride()).length > 0;
 
     function applyPreview() {
-        const frame = $('home-preview-frame');
+        const dirty = changes().length > 0;
         const note = $('home-preview-note');
-        note.textContent = hasDraft()
-            ? '저장 전 미리보기입니다. 아직 홈페이지에는 반영되지 않았습니다.'
-            : '지금 홈페이지에 보이는 모습입니다.';
-        note.classList.toggle('draft', hasDraft());
+        note.textContent = dirty ? '저장 전 미리보기입니다. 아래 저장을 눌러야 홈페이지에 반영됩니다.' : '지금 홈페이지에 보이는 모습입니다.';
+        note.classList.toggle('draft', dirty);
         try {
-            const w = frame.contentWindow;
+            const w = $('home-preview-frame').contentWindow;
             if (!w || !w.document || !w.SiteBranding) return;
             w.__sbOverride = previewOverride();
             w.SiteBranding.apply(w.document);
@@ -214,9 +233,8 @@
     }
 
     function reloadPreview() {
-        const frame = $('home-preview-frame');
         previewStarted = true;
-        frame.src = 'index.html?admin-preview=1&t=' + Date.now();
+        $('home-preview-frame').src = 'index.html?admin-preview=1&t=' + Date.now();
     }
 
     function startPreview() {
@@ -225,7 +243,7 @@
         else applyPreview();
     }
 
-    // ── 파일 선택 ─────────────────────────────────────────────────
+    // ── 고르기 (저장 전) ──────────────────────────────────────────
     function checkFile(input) {
         const file = input.files[0];
         if (!file) return null;
@@ -243,15 +261,18 @@
         const input = $('branding-' + kind + '-file');
         input.addEventListener('change', async () => {
             const file = checkFile(input);
-            clearDraft(kind);
-            if (!file) { showSaved(); applyPreview(); return; }
+            input.value = ''; // 같은 파일을 다시 골라도 동작하도록
+            if (!file) return;
             try {
                 const p = await prepare(file);
                 p.url = URL.createObjectURL(p.blob);
+                clearDraft(kind);
                 draft[kind] = p;
                 $('branding-' + kind + '-preview').src = p.url;
-                applyPreview();
-            } catch (err) { toast(err.message, 'error'); input.value = ''; }
+                // 탭 아이콘을 따로 안 정했으면 로고 미리보기를 따라감
+                if (kind === 'logo' && !draft.favicon && !saved.favicon_url) $('branding-favicon-preview').src = p.url;
+                changed();
+            } catch (err) { toast(err.message, 'error'); }
         });
     }
 
@@ -259,140 +280,106 @@
         const input = $('branding-hero-file');
         input.addEventListener('change', async () => {
             const file = checkFile(input);
-            clearDraft('hero');
-            if (!file) { showSaved(); applyPreview(); return; }
+            input.value = '';
+            if (!file) return;
             try {
                 const img = await loadImage(file);
                 if (img.naturalWidth < img.naturalHeight) toast('세로 사진은 화면에서 위아래가 많이 잘립니다. 가로 사진을 권장합니다.', 'warning');
                 else if (img.naturalWidth < 1200) toast('사진이 작아 큰 화면에서 흐려 보일 수 있습니다. 가로 1536px 이상을 권장합니다.', 'warning');
+                clearDraft('hero');
                 draft.hero = { file, img, url: URL.createObjectURL(file) };
                 $('branding-hero-preview').src = draft.hero.url;
-                applyPreview();
-            } catch (err) { toast(err.message, 'error'); input.value = ''; }
+                changed();
+            } catch (err) { toast(err.message, 'error'); }
         });
         $('branding-hero-pos').addEventListener('input', () => {
-            draft.pos = Number($('branding-hero-pos').value);
-            updatePosLabel();
-            applyPreview();
+            const v = Number($('branding-hero-pos').value);
+            if (v === savedPos() && !draft.hero) delete draft.pos; else draft.pos = v;
+            updateHeroPos();
+            changed();
         });
     }
 
-    // ── 저장 / 되돌리기 ───────────────────────────────────────────
-    async function withButton(btn, fn) {
-        btn.disabled = true;
-        const label = btn.textContent;
-        btn.textContent = '저장 중...';
-        try { await fn(); } finally { btn.textContent = label; btn.disabled = false; }
+    function bindLogoText() {
+        const input = $('branding-logo-text');
+        input.addEventListener('input', () => {
+            const v = input.value.trim();
+            if (v === (saved.logo_text || '')) delete draft.logoText; else draft.logoText = v;
+            changed();
+        });
     }
 
-    async function afterChange(msg) {
+    // ── 저장 / 취소 (한 번에) ─────────────────────────────────────
+    async function saveAll() {
+        if (!changes().length) return;
+        const homeError = window.HomeEditor && HomeEditor.isDirty() ? HomeEditor.validate() : null;
+        if (homeError) { toast(homeError, 'error'); return; }
+
+        const old = await getSettings();
+        const set = {}, del = [], removeOld = [];
+        const stamp = Date.now();
+
+        // 1) 사진 올리기 (실패하면 아무것도 저장하지 않음)
+        if (draft.hero || draft.pos != null) {
+            const pos = draft.pos != null ? draft.pos : (old.hero && old.hero.pos != null ? old.hero.pos : DEFAULT_HERO.pos);
+            let sizes;
+            if (draft.hero) {
+                sizes = [];
+                for (const b of await prepareHeroSizes(draft.hero.img)) {
+                    const path = 'hero-' + stamp + '-' + b.w + '.jpg';
+                    sizes.push({ w: b.w, url: await upload(path, b.blob, 'image/jpeg'), path });
+                }
+                removeOld.push(...heroPaths(old.hero));
+            } else {
+                sizes = (old.hero && old.hero.sizes) || DEFAULT_HERO.sizes; // 위치만 변경
+            }
+            set.hero_image = JSON.stringify({ sizes, pos });
+        }
+        for (const kind of ['logo', 'favicon']) {
+            const p = draft[kind];
+            if (!p) continue;
+            const path = kind + '-' + stamp + '.' + p.ext;
+            set[kind + '_url'] = await upload(path, p.blob, p.type);
+            set[kind + '_path'] = path;
+            removeOld.push(old[kind + '_path']);
+        }
+
+        // 2) 글 값
+        if (draft.logoText != null) {
+            if (draft.logoText) set.logo_text = draft.logoText; else del.push('logo_text');
+        }
+        let homeContent = null;
+        if (window.HomeEditor && HomeEditor.isDirty()) {
+            homeContent = HomeEditor.content();
+            set.home_content = JSON.stringify(homeContent);
+        }
+
+        // 3) 한 번에 저장 후 예전 파일 정리
+        if (Object.keys(set).length) await setSettings(set);
+        if (del.length) await deleteSettings(del);
+        await removeFiles(removeOld);
+
+        ['hero', 'logo', 'favicon'].forEach(clearDraft);
+        delete draft.pos;
+        delete draft.logoText;
+        if (homeContent) HomeEditor.markSaved(homeContent);
         await load();
         if (window.SiteBranding) SiteBranding.apply(document, SiteBranding.readCache());
         reloadPreview();
-        toast(msg);
+        toast('저장했습니다. 홈페이지에 바로 반영됩니다.');
     }
 
-    function bindLogoLike(kind, label) {
-        const urlKey = kind + '_url', pathKey = kind + '_path';
-        const input = $('branding-' + kind + '-file');
-        const btn = $('branding-' + kind + '-save');
-        btn.addEventListener('click', () => withButton(btn, async () => {
-            const p = draft[kind];
-            if (!p) { toast('먼저 이미지 파일을 선택해 주세요.', 'error'); return; }
-            try {
-                const old = await getSettings();
-                const path = kind + '-' + Date.now() + '.' + p.ext;
-                const url = await upload(path, p.blob, p.type);
-                await setSettings({ [urlKey]: url, [pathKey]: path });
-                await removeFiles([old[pathKey]]);
-                clearDraft(kind);
-                input.value = '';
-                await afterChange(label + ' 저장했습니다. 홈페이지에 바로 반영됩니다.');
-            } catch (err) {
-                console.error(err);
-                toast(window.failMsg ? failMsg('저장에 실패했습니다.', err) : '저장에 실패했습니다.', 'error');
-            }
-        }));
-    }
-
-    function bindHeroSave() {
-        const btn = $('branding-hero-save');
-        btn.addEventListener('click', () => withButton(btn, async () => {
-            if (!draft.hero && draft.pos == null) { toast('새 사진을 고르거나 사진 위치를 바꾼 뒤 저장해 주세요.', 'error'); return; }
-            try {
-                const old = await getSettings();
-                const pos = draft.pos != null ? draft.pos : (old.hero && old.hero.pos != null ? old.hero.pos : DEFAULT_HERO.pos);
-                let sizes;
-                let removeOld = [];
-                if (draft.hero) {
-                    const stamp = Date.now();
-                    const blobs = await prepareHeroSizes(draft.hero.img);
-                    sizes = [];
-                    for (const b of blobs) {
-                        const path = 'hero-' + stamp + '-' + b.w + '.jpg';
-                        sizes.push({ w: b.w, url: await upload(path, b.blob, 'image/jpeg'), path });
-                    }
-                    removeOld = heroPaths(old.hero);
-                } else {
-                    // 사진은 그대로, 위치만 변경
-                    sizes = (old.hero && old.hero.sizes) || DEFAULT_HERO.sizes;
-                }
-                await setSettings({ hero_image: JSON.stringify({ sizes, pos }) });
-                await removeFiles(removeOld);
-                clearDraft('hero');
-                delete draft.pos;
-                $('branding-hero-file').value = '';
-                await afterChange('메인 사진을 저장했습니다. 홈페이지에 바로 반영됩니다.');
-            } catch (err) {
-                console.error(err);
-                toast(window.failMsg ? failMsg('저장에 실패했습니다.', err) : '저장에 실패했습니다.', 'error');
-            }
-        }));
-    }
-
-    // 로고 옆 학원 이름: 입력하는 대로 미리보기, 저장 버튼으로 반영 (빈칸이면 표시 안 함)
-    function bindLogoText() {
-        const input = $('branding-logo-text');
-        const btn = $('branding-logo-text-save');
-        input.addEventListener('input', () => {
-            draft.logoText = input.value.trim() === (saved.logo_text || '') ? null : input.value.trim();
-            if (draft.logoText == null) delete draft.logoText;
-            applyPreview();
-        });
-        input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); btn.click(); } });
-        btn.addEventListener('click', () => withButton(btn, async () => {
-            const text = input.value.trim();
-            try {
-                if (text) await setSettings({ logo_text: text });
-                else await deleteSettings(['logo_text']);
-                delete draft.logoText;
-                await afterChange(text ? '학원 이름을 저장했습니다. 홈페이지에 바로 반영됩니다.' : '로고 옆 학원 이름을 숨겼습니다.');
-            } catch (err) {
-                console.error(err);
-                toast(window.failMsg ? failMsg('저장에 실패했습니다.', err) : '저장에 실패했습니다.', 'error');
-            }
-        }));
-    }
-
-    function bindReset(kind, ask, done, keys, pathsOf) {
-        $('branding-' + kind + '-reset').addEventListener('click', () => {
-            const run = async () => {
-                try {
-                    const old = await getSettings();
-                    await deleteSettings(keys);
-                    await removeFiles(pathsOf(old));
-                    clearDraft(kind);
-                    if (kind === 'hero') delete draft.pos;
-                    $('branding-' + kind + '-file').value = '';
-                    await afterChange(done);
-                } catch (err) { console.error(err); toast('되돌리지 못했습니다. 다시 시도해 주세요.', 'error'); }
-            };
-            if (window.showConfirm) showConfirm(ask, run); else if (confirm(ask)) run();
-        });
+    function cancelAll() {
+        ['hero', 'logo', 'favicon'].forEach(clearDraft);
+        delete draft.pos;
+        delete draft.logoText;
+        if (window.HomeEditor) HomeEditor.discard();
+        showSaved();
+        changed();
     }
 
     // admin-home-content.js 에서 사용
-    window.HomePreview = { apply: applyPreview, afterChange, getSettings, setSettings, deleteSettings, withButton };
+    window.HomePreview = { changed };
 
     // ── 시작 ─────────────────────────────────────────────────────
     function init() {
@@ -400,16 +387,27 @@
         bindHeroPicker();
         bindImagePicker('logo', prepareLogo);
         bindImagePicker('favicon', prepareFavicon);
-        bindHeroSave();
         bindLogoText();
-        bindLogoLike('logo', '로고를');
-        bindLogoLike('favicon', '파비콘을');
-        bindReset('hero', '기본 메인 사진으로 되돌릴까요? 올려 둔 사진은 삭제됩니다.', '기본 메인 사진으로 되돌렸습니다.',
-            ['hero_image'], old => heroPaths(old.hero));
-        bindReset('logo', '기본 로고로 되돌릴까요? 올려 둔 로고 이미지는 삭제됩니다.', '기본 로고로 되돌렸습니다.',
-            ['logo_url', 'logo_path'], old => [old.logo_path]);
-        bindReset('favicon', '파비콘을 로고와 같게 되돌릴까요? 올려 둔 파비콘 이미지는 삭제됩니다.', '파비콘을 로고와 같게 되돌렸습니다.',
-            ['favicon_url', 'favicon_path'], old => [old.favicon_path]);
+
+        const saveBtn = $('home-save-btn');
+        saveBtn.addEventListener('click', async () => {
+            saveBtn.disabled = true;
+            $('home-cancel-btn').disabled = true;
+            saveBtn.textContent = '저장 중...';
+            try { await saveAll(); }
+            catch (err) {
+                console.error(err);
+                toast(window.failMsg ? failMsg('저장에 실패했습니다.', err) : '저장에 실패했습니다.', 'error');
+            } finally {
+                saveBtn.textContent = '저장';
+                saveBtn.disabled = false;
+                $('home-cancel-btn').disabled = false;
+            }
+        });
+        $('home-cancel-btn').addEventListener('click', () => {
+            const ask = '저장하지 않은 변경(' + changes().join(', ') + ')을 모두 취소할까요?';
+            if (window.showConfirm) showConfirm(ask, cancelAll); else if (confirm(ask)) cancelAll();
+        });
 
         $('home-preview-frame').addEventListener('load', () => {
             applyPreview();
@@ -426,12 +424,16 @@
         });
         window.addEventListener('resize', () => { if ($('tab-branding').classList.contains('active')) layoutPreview(); });
 
+        // 저장하지 않고 나가려 할 때 경고
+        window.addEventListener('beforeunload', e => {
+            if (changes().length) { e.preventDefault(); e.returnValue = ''; }
+        });
+
         document.querySelectorAll('.tab-link').forEach(btn => {
             btn.addEventListener('click', () => {
                 if (btn.dataset.tab !== 'tab-branding') return;
                 load();
-                // 탭이 보인 뒤에 크기 계산
-                requestAnimationFrame(startPreview);
+                requestAnimationFrame(startPreview); // 탭이 보인 뒤에 크기 계산
             });
         });
     }
