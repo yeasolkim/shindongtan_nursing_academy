@@ -83,7 +83,7 @@
 
   <main id="main-content">
     <!-- Hero Section -->
-    <section class="hero-v2" aria-labelledby="hero-title">
+    <section class="hero-v2" aria-labelledby="hero-title" data-home-section="hero">
       <!-- 메인 사진: 주소는 바로 아래 스크립트가 정함 (관리자 > 홈 화면 관리에서 변경 가능) -->
       <img class="hero-v2-bg" data-default-src="shindongtan/resource/nurse-1536.jpg"
            data-default-srcset="shindongtan/resource/nurse-640.jpg 640w, shindongtan/resource/nurse-1024.jpg 1024w, shindongtan/resource/nurse-1536.jpg 1536w"
@@ -133,7 +133,7 @@
     </section>
 
     <!-- Info Links Section -->
-    <section class="info-links-section animate-on-scroll">
+    <section class="info-links-section animate-on-scroll" data-home-section="links">
       <div class="container">
         <div class="info-links-grid">
           <a href="academy_location.html" class="info-link-card">
@@ -169,7 +169,7 @@
     </section>
 
     <!-- Gallery Strip Section: 갤러리 최신 사진을 옆으로 넘겨 보기 -->
-    <section class="home-gallery-section" aria-labelledby="home-gallery-title">
+    <section class="home-gallery-section" aria-labelledby="home-gallery-title" data-home-section="gallery">
       <div class="container">
         <div class="home-gallery-head">
           <h2 id="home-gallery-title" class="community-preview-title">갤러리</h2>
@@ -190,7 +190,7 @@
     </section>
 
     <!-- Community Preview Section -->
-    <section class="community-preview-section animate-on-scroll">
+    <section class="community-preview-section animate-on-scroll" data-home-section="news">
       <div class="container">
         <h2 class="community-preview-title">최신 소식</h2>
         <p class="community-preview-subtitle">공지사항, 자주 묻는 질문, 구인정보를 한눈에 확인하세요</p>
@@ -257,7 +257,7 @@
     </section>
 
     <!-- Social Links Section -->
-    <section class="social-links-section animate-on-scroll">
+    <section class="social-links-section animate-on-scroll" data-home-section="social">
       <div class="container">
         <h2 class="section-title">더 많은 정보를 원하시나요?</h2>
         <p class="section-subtitle">다양한 채널에서 최신 소식과 유용한 정보를 받아보세요</p>
@@ -278,6 +278,8 @@
       </div>
     </section>
   </main>
+  <!-- 관리자가 바꾼 홈 화면 글·버튼·순서를 그리기 전에 적용 (defer 없이) -->
+  <script src="home-content.js"></script>
 
   <footer class="footer"></footer>
 

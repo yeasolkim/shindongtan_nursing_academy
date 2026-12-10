@@ -279,6 +279,7 @@ window.SiteBranding = (function () {
     });
     applyHero(root, s.hero);
     applyLogoText(root, s.logoText);
+    if (s.home && window.HomeContent) HomeContent.apply(s.home);
     const icon = s.favicon || s.logo;
     if (icon && document.head.getAttribute('data-icon') !== icon) {
       document.head.setAttribute('data-icon', icon);
@@ -288,13 +289,15 @@ window.SiteBranding = (function () {
 
   async function fetchSettings() {
     const { data, error } = await supabaseClient
-      .from('site_settings').select('key,value').in('key', ['logo_url', 'favicon_url', 'hero_image', 'logo_text']);
+      .from('site_settings').select('key,value').in('key', ['logo_url', 'favicon_url', 'hero_image', 'logo_text', 'home_content']);
     if (error) throw error;
     const map = {};
     (data || []).forEach(r => { map[r.key] = r.value; });
     let hero = null;
     try { hero = map.hero_image ? JSON.parse(map.hero_image) : null; } catch (e) { hero = null; }
-    return { logo: map.logo_url || '', favicon: map.favicon_url || '', hero, logoText: map.logo_text || '' };
+    let home = null;
+    try { home = map.home_content ? JSON.parse(map.home_content) : null; } catch (e) { home = null; }
+    return { logo: map.logo_url || '', favicon: map.favicon_url || '', hero, logoText: map.logo_text || '', home };
   }
 
   // 서버에서 최신 값을 가져와 캐시하고 적용합니다.

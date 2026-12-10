@@ -94,6 +94,7 @@
         const m = {};
         (data || []).forEach(r => { m[r.key] = r.value; });
         try { m.hero = m.hero_image ? JSON.parse(m.hero_image) : null; } catch (e) { m.hero = null; }
+        try { m.home = m.home_content ? JSON.parse(m.home_content) : null; } catch (e) { m.home = null; }
         return m;
     }
     async function setSettings(obj) {
@@ -121,7 +122,7 @@
         return hero && Array.isArray(hero.sizes) ? hero.sizes.map(x => x.path) : [];
     }
     function syncCache(m) {
-        const s = { logo: m.logo_url || '', favicon: m.favicon_url || '', hero: m.hero || null, logoText: m.logo_text || '' };
+        const s = { logo: m.logo_url || '', favicon: m.favicon_url || '', hero: m.hero || null, logoText: m.logo_text || '', home: m.home || null };
         try { localStorage.setItem(window.SiteBranding ? SiteBranding.CACHE_KEY : 'sdn_branding', JSON.stringify(s)); } catch (e) {}
     }
 
@@ -161,6 +162,7 @@
         }
         syncCache(saved);
         showSaved();
+        document.dispatchEvent(new CustomEvent('home-settings-loaded', { detail: saved }));
     }
 
     // ── 미리보기 ──────────────────────────────────────────────────
@@ -172,6 +174,7 @@
         const o = {};
         if (draft.logo) o.logo = draft.logo.url;
         if (draft.logoText != null) o.logoText = draft.logoText;
+        if (window.__homeDraft) o.home = window.__homeDraft; // 홈 화면 글·버튼·순서 (admin-home-content.js)
         if (draft.favicon) o.favicon = draft.favicon.url;
         if (draft.hero || draft.pos != null) {
             const base = draft.hero ? { sizes: [{ w: draft.hero.img.naturalWidth, url: draft.hero.url }] } : savedHero();
@@ -387,6 +390,9 @@
             if (window.showConfirm) showConfirm(ask, run); else if (confirm(ask)) run();
         });
     }
+
+    // admin-home-content.js 에서 사용
+    window.HomePreview = { apply: applyPreview, afterChange, getSettings, setSettings, deleteSettings, withButton };
 
     // ── 시작 ─────────────────────────────────────────────────────
     function init() {

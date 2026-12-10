@@ -2559,3 +2559,18 @@ html.glb-open, html.glb-open body { overflow: hidden; }
 @media (max-width: 380px) {
   .site-logo-text { font-size: 1.05rem; }
 }
+
+/* ── 홈 화면 편집(관리자 > 홈 화면 관리) 지원 ── */
+/* 숨긴 구역·빈 문구는 확실히 감춤 (display:flex 등보다 우선) */
+#main-content [hidden] { display: none !important; }
+[data-home-hidden] { display: none !important; }
+/* 바로가기 카드 수에 맞춰 PC에서 칸 수 조절 (최대 4칸, 넘치면 다음 줄) */
+@media (min-width: 992px) {
+  .info-links-grid { grid-template-columns: repeat(var(--info-cols, 4), minmax(0, 1fr)); }
+}
+.social-link-card.youtube { border-color: #ff0000; }
+.social-link-card.youtube .social-link-inner i { color: #ff0000; }
+.social-link-card.youtube:hover { background: #fff0f0; border-color: #ff6b6b; }
+.social-link-card.etc { border-color: #334a6c; }
+.social-link-card.etc .social-link-inner i { color: #334a6c; }
+.social-link-card.etc:hover { background: #f0f4fa; border-color: #5b7499; }
