@@ -211,15 +211,19 @@ const db = {
 // 전역 객체로 내보내기
 window.supabaseClient = supabaseClient;
 window.db = db; 
-// ── 사이트 로고·파비콘 (관리자 > 로고·아이콘에서 변경) ─────────────────────
-// 변경한 이미지 주소는 site_settings 테이블에 저장되고, 마지막 값은 localStorage에 남겨
-// 다음 방문 때 깜빡임 없이 바로 적용합니다. 설정이 없으면 기본 logo.png를 그대로 씁니다.
+// ── 홈 화면 설정: 로고·학원 이름·파비콘·메인 사진 (관리자 > 홈 화면 관리에서 변경) ──────────
+// 값은 site_settings 테이블에 저장되고, 마지막 값은 localStorage에 남겨 다음 방문 때
+// 깜빡임 없이 바로 적용합니다. 설정이 없으면 저장소의 기본 이미지를 그대로 씁니다.
+// 관리자 미리보기는 window.__sbOverride 로 저장 전 값을 덮어씁니다.
 window.SiteBranding = (function () {
   const CACHE_KEY = 'sdn_branding';
   const DEFAULT_LOGO = 'shindongtan/resource/logo.png';
 
   function readCache() {
     try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch (e) { return {}; }
+  }
+  function current(settings) {
+    return Object.assign({}, settings || readCache(), window.__sbOverride || {});
   }
 
   function setIcons(href) {
@@ -233,15 +237,48 @@ window.SiteBranding = (function () {
     });
   }
 
-  // root 안의 로고 이미지를 교체하고, 파비콘을 설정합니다.
-  function apply(root, settings) {
-    const s = settings || readCache();
-    if (s.logo) {
-      (root || document).querySelectorAll('img[data-site-logo], img[src$="' + DEFAULT_LOGO + '"]').forEach(img => {
-        img.setAttribute('data-site-logo', '');
-        if (img.getAttribute('src') !== s.logo) img.src = s.logo;
-      });
+  // hero: { sizes: [{ w, url }], pos }  → <img class="hero-v2-bg">
+  function applyHero(root, hero) {
+    const img = (root || document).querySelector('img.hero-v2-bg');
+    if (!img) return;
+    if (!img.dataset.defaultSrcset) {
+      img.dataset.defaultSrc = img.getAttribute('src');
+      img.dataset.defaultSrcset = img.getAttribute('srcset') || '';
     }
+    const sizes = hero && Array.isArray(hero.sizes) && hero.sizes.length ? hero.sizes : null;
+    const srcset = sizes ? sizes.map(x => x.url + ' ' + x.w + 'w').join(', ') : img.dataset.defaultSrcset;
+    const src = sizes ? sizes[sizes.length - 1].url : img.dataset.defaultSrc;
+    if (img.getAttribute('srcset') !== srcset) img.setAttribute('srcset', srcset);
+    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+    img.style.objectPosition = (sizes && hero.pos != null) ? '50% ' + hero.pos + '%' : '';
+  }
+
+  // 상단 메뉴 로고 옆 학원 이름 (비어 있으면 숨김)
+  function applyLogoText(root, text) {
+    text = (text || '').trim();
+    (root || document).querySelectorAll('header a.logo, header .logo > a').forEach(a => {
+      let span = a.querySelector('.site-logo-text');
+      if (!text) { if (span) span.remove(); a.classList.remove('has-logo-text'); return; }
+      if (!span) {
+        span = document.createElement('span');
+        span.className = 'site-logo-text';
+        a.appendChild(span);
+      }
+      if (span.textContent !== text) span.textContent = text;
+      a.classList.add('has-logo-text');
+    });
+  }
+
+  // root 안의 로고·메인 사진을 교체하고, 파비콘을 설정합니다.
+  function apply(root, settings) {
+    const s = current(settings);
+    (root || document).querySelectorAll('img[data-site-logo], img[src$="' + DEFAULT_LOGO + '"]').forEach(img => {
+      img.setAttribute('data-site-logo', '');
+      const want = s.logo || DEFAULT_LOGO;
+      if (img.getAttribute('src') !== want) img.src = want;
+    });
+    applyHero(root, s.hero);
+    applyLogoText(root, s.logoText);
     const icon = s.favicon || s.logo;
     if (icon && document.head.getAttribute('data-icon') !== icon) {
       document.head.setAttribute('data-icon', icon);
@@ -251,11 +288,13 @@ window.SiteBranding = (function () {
 
   async function fetchSettings() {
     const { data, error } = await supabaseClient
-      .from('site_settings').select('key,value').in('key', ['logo_url', 'favicon_url']);
+      .from('site_settings').select('key,value').in('key', ['logo_url', 'favicon_url', 'hero_image', 'logo_text']);
     if (error) throw error;
     const map = {};
     (data || []).forEach(r => { map[r.key] = r.value; });
-    return { logo: map.logo_url || '', favicon: map.favicon_url || '' };
+    let hero = null;
+    try { hero = map.hero_image ? JSON.parse(map.hero_image) : null; } catch (e) { hero = null; }
+    return { logo: map.logo_url || '', favicon: map.favicon_url || '', hero, logoText: map.logo_text || '' };
   }
 
   // 서버에서 최신 값을 가져와 캐시하고 적용합니다.
@@ -263,11 +302,10 @@ window.SiteBranding = (function () {
     try {
       const s = await fetchSettings();
       localStorage.setItem(CACHE_KEY, JSON.stringify(s));
-      // 설정이 해제된 경우(기본값 복귀)에는 새로고침 때 기본 로고로 돌아옵니다.
       apply(document, s);
       return s;
-    } catch (e) { console.warn('로고 설정을 불러오지 못했습니다:', e); return readCache(); }
+    } catch (e) { console.warn('홈 화면 설정을 불러오지 못했습니다:', e); return readCache(); }
   }
 
-  return { apply, refresh, readCache, fetchSettings };
+  return { apply, refresh, readCache, fetchSettings, CACHE_KEY };
 })();

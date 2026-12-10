@@ -43,7 +43,23 @@
   </script>
   <meta name="theme-color" content="#1a365d">
   <link rel="icon" href="shindongtan/resource/logo.png" type="image/png">
-  <link rel="preload" as="image" href="shindongtan/resource/nurse-1536.jpg" imagesrcset="shindongtan/resource/nurse-640.jpg 640w, shindongtan/resource/nurse-1024.jpg 1024w, shindongtan/resource/nurse-1536.jpg 1536w" imagesizes="100vw" fetchpriority="high">
+  <!-- 메인 사진 미리 불러오기: 관리자가 바꾼 사진(localStorage 캐시)이 있으면 그 사진을 -->
+  <script>
+    (function () {
+      var set = 'shindongtan/resource/nurse-640.jpg 640w, shindongtan/resource/nurse-1024.jpg 1024w, shindongtan/resource/nurse-1536.jpg 1536w', src = 'shindongtan/resource/nurse-1536.jpg';
+      try {
+        var h = (JSON.parse(localStorage.getItem('sdn_branding')) || {}).hero;
+        if (h && h.sizes && h.sizes.length) {
+          set = h.sizes.map(function (x) { return x.url + ' ' + x.w + 'w'; }).join(', ');
+          src = h.sizes[h.sizes.length - 1].url;
+        }
+      } catch (e) {}
+      var l = document.createElement('link');
+      l.rel = 'preload'; l.as = 'image'; l.href = src;
+      l.setAttribute('imagesrcset', set); l.setAttribute('imagesizes', '100vw'); l.setAttribute('fetchpriority', 'high');
+      document.head.appendChild(l);
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="style.css">
@@ -68,9 +84,28 @@
   <main id="main-content">
     <!-- Hero Section -->
     <section class="hero-v2" aria-labelledby="hero-title">
-      <img class="hero-v2-bg" src="shindongtan/resource/nurse-1536.jpg"
-           srcset="shindongtan/resource/nurse-640.jpg 640w, shindongtan/resource/nurse-1024.jpg 1024w, shindongtan/resource/nurse-1536.jpg 1536w"
+      <!-- 메인 사진: 주소는 바로 아래 스크립트가 정함 (관리자 > 홈 화면 관리에서 변경 가능) -->
+      <img class="hero-v2-bg" data-default-src="shindongtan/resource/nurse-1536.jpg"
+           data-default-srcset="shindongtan/resource/nurse-640.jpg 640w, shindongtan/resource/nurse-1024.jpg 1024w, shindongtan/resource/nurse-1536.jpg 1536w"
            sizes="100vw" alt="" aria-hidden="true" fetchpriority="high" decoding="async" draggable="false">
+      <script>
+        (function () {
+          var img = document.currentScript.previousElementSibling;
+          var set = img.getAttribute('data-default-srcset'), src = img.getAttribute('data-default-src'), pos = null;
+          try {
+            var h = (JSON.parse(localStorage.getItem('sdn_branding')) || {}).hero;
+            if (h && h.sizes && h.sizes.length) {
+              set = h.sizes.map(function (x) { return x.url + ' ' + x.w + 'w'; }).join(', ');
+              src = h.sizes[h.sizes.length - 1].url;
+              pos = h.pos;
+            }
+          } catch (e) {}
+          img.setAttribute('srcset', set);
+          img.setAttribute('src', src);
+          if (pos != null) img.style.objectPosition = '50% ' + pos + '%';
+        })();
+      </script>
+      <noscript><img class="hero-v2-bg" src="shindongtan/resource/nurse-1536.jpg" alt="" aria-hidden="true"></noscript>
       <div class="container">
         <h1 id="hero-title" class="hero-v2-title">우수훈련기관, 실력으로 입증합니다</h1>
         <p class="hero-v2-subtitle">2024년도 취업률 96.7% 검증된 선택</p>

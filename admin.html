@@ -303,7 +303,33 @@
     .branding-controls { flex: 1; min-width: 240px; }
     .branding-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.9rem; }
     .branding-status { margin: 0.75rem 0 0; font-size: 0.9rem; color: #6b7280; }
-    @media (max-width: 600px) { .branding-preview-logo { width: 100%; } }
+    .branding-preview-hero { width: 280px; height: 160px; padding: 0; overflow: hidden; }
+    .branding-preview-hero img { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
+    .branding-pos-label { display: block; margin-top: 1rem; font-weight: 600; color: #374151; font-size: 0.95rem; }
+    .branding-pos-label span { font-weight: 400; color: #6b7280; }
+    #branding-hero-pos { width: 100%; max-width: 360px; margin-top: 0.4rem; }
+    .branding-pos-hint { margin: 0.2rem 0 0; font-size: 0.85rem; color: #6b7280; }
+    @media (max-width: 600px) { .branding-preview-logo, .branding-preview-hero { width: 100%; } }
+    /* 홈 화면 관리: 넓은 화면에서는 왼쪽 설정, 오른쪽 미리보기(스크롤해도 따라옴) */
+    .branding-text-row { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid #eef0f3; }
+    .branding-text-row .branding-pos-label { margin-top: 0; }
+    .branding-text-inputs { display: flex; gap: 0.6rem; margin-top: 0.6rem; flex-wrap: wrap; }
+    .branding-text-inputs input { flex: 1; min-width: 200px; max-width: 360px; padding: 0.7rem 0.9rem; border: 1px solid #d1d5db; border-radius: 8px; font-size: 1rem; }
+    .home-admin-layout { display: grid; grid-template-columns: 1fr; gap: 0 2rem; }
+    @media (min-width: 1200px) {
+      .home-admin-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+      .home-admin-preview { position: sticky; top: 1rem; }
+    }
+    .home-preview-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+    .home-preview-head h3 { margin: 0; }
+    .home-preview-tools { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+    .home-preview-device { display: inline-flex; border: 1px solid #d1d5db; border-radius: 8px; overflow: hidden; }
+    .home-preview-device button { border: 0; background: #fff; color: #374151; padding: 0.5rem 0.9rem; cursor: pointer; font-size: 0.9rem; }
+    .home-preview-device button.active { background: #334a6c; color: #fff; }
+    .home-preview-note { margin-top: 0; }
+    .home-preview-note.draft { color: #b45309; font-weight: 600; }
+    .home-preview-frame-wrap { position: relative; overflow: hidden; border: 1px solid #e5e7eb; border-radius: 10px; background: #f9fafb; margin: 0 auto; }
+    .home-preview-frame-wrap iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #fff; }
     .admin-card h3 { font-size: 1.3rem; margin-top: 0; margin-bottom: 1.5rem; color: #334a6c; }
     
     .admin-form .form-group { margin-bottom: 1.5rem; }
@@ -3747,7 +3773,7 @@
       <button class="tab-link" data-tab="tab-notice">공지사항<span class="tab-suffix"> 관리</span></button>
       <button class="tab-link" data-tab="tab-faq">FAQ<span class="tab-suffix"> 관리</span></button>
       <button class="tab-link" data-tab="tab-popups">팝업<span class="tab-suffix"> 관리</span></button>
-      <button class="tab-link" data-tab="tab-branding">로고·아이콘<span class="tab-suffix"> 변경</span></button>
+      <button class="tab-link" data-tab="tab-branding">홈 화면<span class="tab-suffix"> 관리</span></button>
     </div>
 
     <!-- 강사진 관리 탭 -->
@@ -3907,36 +3933,86 @@
       </div>
     </div>
 
-    <!-- 로고·아이콘 변경 탭 -->
+    <!-- 홈 화면 관리 탭 (메인 사진·로고·파비콘·미리보기) -->
     <div id="tab-branding" class="tab-content">
-      <div class="admin-card">
-        <h3>홈페이지 로고</h3>
-        <p class="branding-help">상단 메뉴와 관리자 로그인 화면에 표시됩니다. 배경이 투명한 PNG를 권장합니다.</p>
-        <div class="branding-row">
-          <div class="branding-preview branding-preview-logo"><img id="branding-logo-preview" alt="현재 로고"></div>
-          <div class="branding-controls">
-            <input type="file" id="branding-logo-file" accept="image/*">
-            <div class="branding-actions">
-              <button type="button" id="branding-logo-save" class="button-primary">로고 저장</button>
-              <button type="button" id="branding-logo-reset" class="button-secondary">기본 로고로 되돌리기</button>
+      <div class="home-admin-layout">
+        <div class="home-admin-controls">
+          <div class="admin-card">
+            <h3>메인 사진</h3>
+            <p class="branding-help">홈 화면 맨 위 큰 사진입니다. 가로로 긴 사진(가로 1536px 이상)을 권장합니다. 사진 위에 흰 글씨가 올라가므로 너무 밝지 않은 사진이 잘 어울립니다.</p>
+            <div class="branding-row">
+              <div class="branding-preview branding-preview-hero"><img id="branding-hero-preview" alt="현재 메인 사진"></div>
+              <div class="branding-controls">
+                <input type="file" id="branding-hero-file" accept="image/*">
+                <label class="branding-pos-label" for="branding-hero-pos">사진 세로 위치 <span id="branding-hero-pos-value"></span></label>
+                <input type="range" id="branding-hero-pos" min="0" max="100" step="1">
+                <p class="branding-pos-hint">사람 얼굴이 잘리면 조절하세요. 0은 사진 위쪽, 100은 아래쪽을 보여줍니다.</p>
+                <div class="branding-actions">
+                  <button type="button" id="branding-hero-save" class="button-primary">메인 사진 저장</button>
+                  <button type="button" id="branding-hero-reset" class="button-secondary">기본 사진으로 되돌리기</button>
+                </div>
+                <p id="branding-hero-status" class="branding-status"></p>
+              </div>
             </div>
-            <p id="branding-logo-status" class="branding-status"></p>
+          </div>
+
+          <div class="admin-card">
+            <h3>홈페이지 로고</h3>
+            <p class="branding-help">상단 메뉴와 관리자 로그인 화면에 표시됩니다. 배경이 투명한 PNG를 권장합니다.</p>
+            <div class="branding-row">
+              <div class="branding-preview branding-preview-logo"><img id="branding-logo-preview" alt="현재 로고"></div>
+              <div class="branding-controls">
+                <input type="file" id="branding-logo-file" accept="image/*">
+                <div class="branding-actions">
+                  <button type="button" id="branding-logo-save" class="button-primary">로고 저장</button>
+                  <button type="button" id="branding-logo-reset" class="button-secondary">기본 로고로 되돌리기</button>
+                </div>
+                <p id="branding-logo-status" class="branding-status"></p>
+              </div>
+            </div>
+            <div class="branding-text-row">
+              <label for="branding-logo-text" class="branding-pos-label">로고 옆 학원 이름</label>
+              <p class="branding-pos-hint">상단 메뉴의 로고 오른쪽에 글자로 표시됩니다. 비워 두고 저장하면 이름이 보이지 않습니다.</p>
+              <div class="branding-text-inputs">
+                <input type="text" id="branding-logo-text" maxlength="30" placeholder="예: 신동탄 간호학원">
+                <button type="button" id="branding-logo-text-save" class="button-primary">이름 저장</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="admin-card">
+            <h3>파비콘 (브라우저 탭 아이콘)</h3>
+            <p class="branding-help">정사각형 이미지를 권장합니다. 따로 올리지 않으면 위의 로고를 그대로 사용합니다. 브라우저에는 반영까지 시간이 걸릴 수 있습니다.</p>
+            <div class="branding-row">
+              <div class="branding-preview branding-preview-icon"><img id="branding-favicon-preview" alt="현재 파비콘"></div>
+              <div class="branding-controls">
+                <input type="file" id="branding-favicon-file" accept="image/*">
+                <div class="branding-actions">
+                  <button type="button" id="branding-favicon-save" class="button-primary">파비콘 저장</button>
+                  <button type="button" id="branding-favicon-reset" class="button-secondary">로고와 같게 되돌리기</button>
+                </div>
+                <p id="branding-favicon-status" class="branding-status"></p>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="admin-card">
-        <h3>파비콘 (브라우저 탭 아이콘)</h3>
-        <p class="branding-help">정사각형 이미지를 권장합니다. 따로 올리지 않으면 위의 로고를 그대로 사용합니다. 저장 후 브라우저에는 반영까지 시간이 걸릴 수 있습니다.</p>
-        <div class="branding-row">
-          <div class="branding-preview branding-preview-icon"><img id="branding-favicon-preview" alt="현재 파비콘"></div>
-          <div class="branding-controls">
-            <input type="file" id="branding-favicon-file" accept="image/*">
-            <div class="branding-actions">
-              <button type="button" id="branding-favicon-save" class="button-primary">파비콘 저장</button>
-              <button type="button" id="branding-favicon-reset" class="button-secondary">로고와 같게 되돌리기</button>
+        <div class="home-admin-preview">
+          <div class="admin-card">
+            <div class="home-preview-head">
+              <h3>홈 화면 미리보기</h3>
+              <div class="home-preview-tools">
+                <div class="home-preview-device" role="group" aria-label="미리보기 화면 크기">
+                  <button type="button" class="active" data-device="pc"><i class="fas fa-desktop"></i> PC</button>
+                  <button type="button" data-device="mobile"><i class="fas fa-mobile-alt"></i> 모바일</button>
+                </div>
+                <button type="button" id="home-preview-reload" class="button-secondary"><i class="fas fa-rotate-right"></i> 새로고침</button>
+              </div>
             </div>
-            <p id="branding-favicon-status" class="branding-status"></p>
+            <p id="home-preview-note" class="branding-help home-preview-note">지금 홈페이지에 보이는 모습입니다.</p>
+            <div id="home-preview-frame-wrap" class="home-preview-frame-wrap">
+              <iframe id="home-preview-frame" title="홈 화면 미리보기" loading="lazy"></iframe>
+            </div>
           </div>
         </div>
       </div>
