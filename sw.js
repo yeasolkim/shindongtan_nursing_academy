@@ -1,6 +1,6 @@
 // 신동탄간호학원 Service Worker
 // 캐시 버전 — CSS/JS/공통 HTML 변경 시 숫자를 올려주세요
-const CACHE_VER = 'sdn-sw-v30';
+const CACHE_VER = 'sdn-sw-v31';
 
 // 설치 시 즉시 캐시할 핵심 파일
 const PRECACHE = [
@@ -53,6 +53,15 @@ self.addEventListener('fetch', event => {
 
   // GET 요청만 처리
   if (request.method !== 'GET') return;
+
+  // 관리자 화면과 그 미리보기는 캐시를 거치지 않음 (배포 직후 예전 관리자 화면이 보이던 문제)
+  const referrer = request.referrer || '';
+  if (
+    url.pathname.endsWith('/admin.html') ||
+    url.searchParams.get('admin-preview') === '1' ||
+    referrer.includes('/admin.html') ||
+    referrer.includes('admin-preview=1')
+  ) return;
 
   const pathname = url.pathname;
 

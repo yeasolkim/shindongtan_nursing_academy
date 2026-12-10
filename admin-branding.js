@@ -144,6 +144,64 @@
         if (draft.pos == null) $('branding-hero-pos').value = savedPos();
         if (draft.logoText == null) $('branding-logo-text').value = saved.logo_text || '';
         updateHeroPos();
+        renderLogoHistory();
+    }
+
+    // ── 이전 로고 ─────────────────────────────────────────────────
+    // 저장소의 logo-* 파일(올린 로고는 지우지 않고 남겨 둠) + 기본 로고
+    let logoHistory = [];
+    async function loadLogoHistory() {
+        try {
+            const { data, error } = await client().storage.from(BUCKET)
+                .list('', { limit: 100, search: 'logo-', sortBy: { column: 'created_at', order: 'desc' } });
+            if (error) throw error;
+            logoHistory = (data || []).filter(f => /^logo-/.test(f.name)).map(f => ({
+                path: f.name,
+                url: client().storage.from(BUCKET).getPublicUrl(f.name).data.publicUrl,
+            }));
+        } catch (e) { console.warn('이전 로고 목록을 불러오지 못했습니다:', e); logoHistory = []; }
+        renderLogoHistory();
+    }
+
+    function renderLogoHistory() {
+        const box = $('logo-history-list');
+        if (!box) return;
+        box.textContent = '';
+        const items = logoHistory.concat([{ path: '', url: DEFAULT_LOGO, isDefault: true }]);
+        const currentPath = saved.logo_url ? (saved.logo_path || '') : '';
+        const selected = draft.logo ? (draft.logo.existing ? draft.logo.path : null) : undefined;
+        items.forEach(it => {
+            const isCurrent = it.path === currentPath;
+            const isSelected = selected !== undefined && selected === it.path;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'logo-history-item' + (isCurrent ? ' is-current' : '') + (isSelected ? ' is-selected' : '');
+            btn.title = it.isDefault ? '처음 로고' : '이 로고로 바꾸기';
+            const img = document.createElement('img');
+            img.src = it.url;
+            img.alt = it.isDefault ? '처음 로고' : '이전 로고';
+            img.loading = 'lazy';
+            btn.appendChild(img);
+            const tagText = isSelected ? '선택됨' : (isCurrent ? '사용 중' : (it.isDefault ? '처음 로고' : ''));
+            if (tagText) {
+                const tag = document.createElement('span');
+                tag.className = 'logo-history-tag';
+                tag.textContent = tagText;
+                btn.appendChild(tag);
+            }
+            btn.addEventListener('click', () => pickLogoFromHistory(it, isCurrent));
+            box.appendChild(btn);
+        });
+    }
+
+    function pickLogoFromHistory(it, isCurrent) {
+        clearDraft('logo');
+        if (!isCurrent) draft.logo = { existing: true, url: it.url, path: it.path, isDefault: !!it.isDefault };
+        const url = isCurrent ? (saved.logo_url || DEFAULT_LOGO) : it.url;
+        $('branding-logo-preview').src = url;
+        if (!draft.favicon && !saved.favicon_url) $('branding-favicon-preview').src = url;
+        renderLogoHistory();
+        changed();
     }
 
     async function load() {
@@ -153,6 +211,7 @@
         }
         syncCache(saved);
         showSaved();
+        loadLogoHistory();
         document.dispatchEvent(new CustomEvent('home-settings-loaded', { detail: saved }));
         changed();
     }
@@ -253,7 +312,7 @@
     }
     function clearDraft(kind) {
         const d = draft[kind];
-        if (d && d.url) URL.revokeObjectURL(d.url);
+        if (d && d.url && d.url.startsWith('blob:')) URL.revokeObjectURL(d.url);
         delete draft[kind];
     }
 
@@ -271,6 +330,7 @@
                 $('branding-' + kind + '-preview').src = p.url;
                 // 탭 아이콘을 따로 안 정했으면 로고 미리보기를 따라감
                 if (kind === 'logo' && !draft.favicon && !saved.favicon_url) $('branding-favicon-preview').src = p.url;
+                if (kind === 'logo') renderLogoHistory();
                 changed();
             } catch (err) { toast(err.message, 'error'); }
         });
@@ -338,10 +398,17 @@
         for (const kind of ['logo', 'favicon']) {
             const p = draft[kind];
             if (!p) continue;
+            if (p.existing) {
+                // 이전 로고 목록에서 고름: 올리지 않고 주소만 바꿈 (처음 로고면 설정을 지움)
+                if (p.isDefault) del.push('logo_url', 'logo_path');
+                else { set.logo_url = p.url; set.logo_path = p.path; }
+                continue;
+            }
             const path = kind + '-' + stamp + '.' + p.ext;
             set[kind + '_url'] = await upload(path, p.blob, p.type);
             set[kind + '_path'] = path;
-            removeOld.push(old[kind + '_path']);
+            // 로고는 이전 로고 목록에서 다시 고를 수 있도록 파일을 남겨 둠
+            if (kind !== 'logo') removeOld.push(old[kind + '_path']);
         }
 
         // 2) 글 값

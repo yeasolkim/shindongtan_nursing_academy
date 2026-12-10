@@ -371,6 +371,18 @@
     .logo-edit-row { display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; }
     .logo-name-field { flex: 1; min-width: 200px; }
     .icon-help { margin: 0; flex: 1; min-width: 200px; }
+    /* 이전 로고 목록 */
+    .logo-history { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #eef0f3; }
+    .logo-history .hc-sub { margin-top: 0; }
+    .logo-history-list { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+    .logo-history-item { position: relative; width: 84px; height: 84px; padding: 6px; border: 2px solid #e5e7eb; border-radius: 10px; cursor: pointer; background: repeating-conic-gradient(#f3f4f6 0% 25%, #fff 0% 50%) 0 0 / 12px 12px; display: flex; align-items: center; justify-content: center; }
+    .logo-history-item img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .logo-history-item:hover { border-color: #94a3b8; }
+    .logo-history-item.is-current { border-color: #334a6c; }
+    .logo-history-item.is-selected { border-color: #f59e0b; box-shadow: 0 0 0 2px #fde68a; }
+    .logo-history-tag { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); white-space: nowrap; font-size: 0.68rem; font-weight: 700; padding: 0.05rem 0.4rem; border-radius: 999px; background: #334a6c; color: #fff; }
+    .logo-history-item.is-selected .logo-history-tag { background: #f59e0b; }
+    .logo-history-list .hc-empty { font-size: 0.85rem; }
     /* 공통 저장 바 */
     .home-save-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1500; background: #fff; border-top: 1px solid #e5e7eb; box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.08); }
     .home-save-bar[hidden] { display: none; }
@@ -4037,6 +4049,10 @@
                 <span>학원 이름</span>
                 <input type="text" id="branding-logo-text" maxlength="30" placeholder="예: 신동탄 간호학원">
               </label>
+            </div>
+            <div class="logo-history">
+              <p class="hc-sub">이전 로고 <span class="hc-muted">눌러서 고른 뒤 저장하면 그 로고로 바뀝니다</span></p>
+              <div id="logo-history-list" class="logo-history-list"></div>
             </div>
           </div>
 
