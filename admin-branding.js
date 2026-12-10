@@ -148,7 +148,7 @@
     }
 
     // ── 이전 로고 ─────────────────────────────────────────────────
-    // 저장소의 logo-* 파일(올린 로고는 지우지 않고 남겨 둠) + 기본 로고
+    // 저장소의 logo-* 파일(올린 로고는 지우지 않고 남겨 둠, 최근 순) + 맨 끝에 사이트 기본 로고 파일
     let logoHistory = [];
     async function loadLogoHistory() {
         try {
@@ -176,13 +176,13 @@
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'logo-history-item' + (isCurrent ? ' is-current' : '') + (isSelected ? ' is-selected' : '');
-            btn.title = it.isDefault ? '처음 로고' : '이 로고로 바꾸기';
+            btn.title = isCurrent ? '지금 사용 중인 로고' : '이 로고로 바꾸기';
             const img = document.createElement('img');
             img.src = it.url;
-            img.alt = it.isDefault ? '처음 로고' : '이전 로고';
+            img.alt = '이전 로고';
             img.loading = 'lazy';
             btn.appendChild(img);
-            const tagText = isSelected ? '선택됨' : (isCurrent ? '사용 중' : (it.isDefault ? '처음 로고' : ''));
+            const tagText = isSelected ? '선택됨' : (isCurrent ? '사용 중' : '');
             if (tagText) {
                 const tag = document.createElement('span');
                 tag.className = 'logo-history-tag';
@@ -399,7 +399,7 @@
             const p = draft[kind];
             if (!p) continue;
             if (p.existing) {
-                // 이전 로고 목록에서 고름: 올리지 않고 주소만 바꿈 (처음 로고면 설정을 지움)
+                // 이전 로고 목록에서 고름: 올리지 않고 주소만 바꿈 (사이트 기본 로고 파일이면 설정을 지움)
                 if (p.isDefault) del.push('logo_url', 'logo_path');
                 else { set.logo_url = p.url; set.logo_path = p.path; }
                 continue;
