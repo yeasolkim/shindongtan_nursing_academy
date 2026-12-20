@@ -485,37 +485,52 @@ function getDefaultFooter() {
 
 /**
  * Supabase에서 조회수를 증가시키는 함수
+ * DB에 anon 쓰기 잠금(RLS)이 적용된 뒤에는 일반 방문자가 직접 UPDATE할 수 없으므로,
+ * 조회수만 1 올려 주는 서버 함수 increment_view_count()를 부릅니다.
+ * (그 함수가 아직 설치되지 않은 경우에는 예전 방식으로 직접 업데이트를 시도합니다.)
  * @param {string} tableName - 테이블 이름 (jobs, notices, gallery)
  * @param {number} postId - 게시물 ID
  */
 async function incrementViewCount(tableName, postId) {
   try {
+    // 1) 우선 서버 함수(SECURITY DEFINER)로 조회수 1 증가
+    const { data: newViews, error: rpcError } = await window.supabaseClient
+      .rpc('increment_view_count', { p_table: tableName, p_id: postId });
+
+    if (!rpcError) {
+      console.log(`${tableName} ID ${postId} 조회수 증가: ${newViews}`);
+      return;
+    }
+
+    // 2) 함수가 아직 없을 때(잠금 SQL 적용 전)만 예전 직접 업데이트로 대체
+    console.warn(`${tableName} 조회수 RPC 실패, 직접 업데이트 시도:`, rpcError.message);
+
     // Supabase에서 현재 조회수 가져오기
     const { data: currentPost, error: fetchError } = await window.supabaseClient
       .from(tableName)
       .select('views')
       .eq('id', postId)
       .single();
-    
+
     if (fetchError) {
       console.error(`${tableName} 조회수 조회 실패:`, fetchError);
       return;
     }
-    
+
     // 조회수 증가
-    const newViews = (currentPost.views || 0) + 1;
+    const legacyNewViews = (currentPost.views || 0) + 1;
     const { error: updateError } = await window.supabaseClient
       .from(tableName)
-      .update({ views: newViews })
+      .update({ views: legacyNewViews })
       .eq('id', postId);
-    
+
     if (updateError) {
       console.error(`${tableName} 조회수 증가 실패:`, updateError);
       return;
     }
-    
-    console.log(`${tableName} ID ${postId} 조회수 증가: ${newViews}`);
-    
+
+    console.log(`${tableName} ID ${postId} 조회수 증가: ${legacyNewViews}`);
+
   } catch (error) {
     console.error(`${tableName} 조회수 증가 중 오류:`, error);
   }

@@ -1,4 +1,6 @@
-const ADMIN_CREDENTIALS = { username: "admin", password: "1234" };
+// 관리자 로그인: 소스에 아이디/비밀번호를 두지 않고 Supabase Auth(이메일/비밀번호)로만 로그인합니다.
+// 실제 저장·수정·삭제 권한은 Supabase RLS(admin_users에 등록된 관리자 계정만 허용)가 서버에서 막습니다.
+// (supabase_rls_fix.sql 참고)
 
 // ===================== 공통 유틸리티 =====================
 // 일반 텍스트를 HTML에 넣을 때 사용 (본문 리치텍스트에는 사용하지 않음)
@@ -490,40 +492,109 @@ document.addEventListener('DOMContentLoaded', () => {
     const tabContents = document.querySelectorAll('.tab-content');
 
     // --- Core Admin Logic ---
-    
-    // Check login status
-    function checkLogin() {
-        if (sessionStorage.getItem('isAdminLoggedIn') === 'true') {
-            loginScreen.style.display = 'none';
-            adminMainContent.style.display = 'block';
-            document.body.classList.remove('login-active');
-            scrollTabIntoView(document.querySelector('.tab-link.active'));
+    let adminPanelInitialized = false;
+
+    // 로그인 화면만 보이기 (관리자 내용은 숨김)
+    function showLoginScreen() {
+        loginScreen.style.display = 'block';
+        adminMainContent.style.display = 'none';
+        document.body.classList.add('login-active');
+    }
+
+    // 관리자 화면 보이기 (Supabase Auth 세션이 있을 때만)
+    function showAdminPanel() {
+        loginScreen.style.display = 'none';
+        adminMainContent.style.display = 'block';
+        document.body.classList.remove('login-active');
+        scrollTabIntoView(document.querySelector('.tab-link.active'));
+        // 탭을 오갈 때마다 다시 불러오지 않도록 최초 한 번만 초기화
+        if (!adminPanelInitialized) {
+            adminPanelInitialized = true;
             initializeAdminPanel();
-        } else {
-            loginScreen.style.display = 'block';
-            adminMainContent.style.display = 'none';
-            document.body.classList.add('login-active');
         }
     }
 
-    // Login
-    loginForm.addEventListener('submit', (e) => {
+    // Check login status (예전 sessionStorage 표시는 더 이상 믿지 않고 Supabase Auth 세션으로 확인)
+    async function checkLogin() {
+        try {
+            sessionStorage.removeItem('isAdminLoggedIn'); // 예전 값 정리
+            const { data, error } = await window.supabaseClient.auth.getSession();
+            if (error || !data || !data.session) {
+                showLoginScreen();
+                return;
+            }
+            showAdminPanel();
+        } catch (err) {
+            console.error('관리자 로그인 상태 확인 실패:', err);
+            showLoginScreen();
+        }
+    }
+
+    // 관리자 명단(admin_users)에 있는 계정인지 확인.
+    // is_admin() 함수가 아직 설치되지 않은 경우에는 로그인 화면 진입을 막지 않는다(실제 저장은 서버 RLS가 막음).
+    async function verifyAdminAccount() {
+        try {
+            const { data, error } = await window.supabaseClient.rpc('is_admin');
+            if (error) {
+                console.warn('is_admin 확인을 건너뜁니다:', error.message);
+                return true;
+            }
+            return data === true;
+        } catch (err) {
+            console.warn('is_admin 확인 실패:', err);
+            return true;
+        }
+    }
+
+    // Login (Supabase Auth 이메일/비밀번호)
+    loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const username = e.target.username.value;
-        const password = e.target.password.value;
-        // Simple check, replace with a real auth method if needed
-        if (username === 'admin' && password === 'admin') {
-            sessionStorage.setItem('isAdminLoggedIn', 'true');
-            checkLogin();
-        } else {
-            alert('아이디 또는 비밀번호가 일치하지 않습니다.');
+        const emailInput = e.target.email || document.getElementById('email') || document.getElementById('username');
+        const passwordInput = e.target.password || document.getElementById('password');
+        const email = emailInput ? emailInput.value.trim() : '';
+        const password = passwordInput ? passwordInput.value : '';
+        const submitBtn = loginForm.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+            const { error } = await window.supabaseClient.auth.signInWithPassword({ email, password });
+            if (error) {
+                alert('이메일 또는 비밀번호가 일치하지 않습니다.');
+                return;
+            }
+            const isAdmin = await verifyAdminAccount();
+            if (!isAdmin) {
+                await window.supabaseClient.auth.signOut();
+                alert('이 계정은 관리자 권한이 없습니다.');
+                return;
+            }
+            loginForm.reset();
+            await checkLogin();
+        } catch (err) {
+            console.error('로그인 오류:', err);
+            alert('로그인 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.');
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
         }
     });
 
     // Logout
-    logoutBtn.addEventListener('click', () => {
+    logoutBtn.addEventListener('click', async () => {
+        try {
+            await window.supabaseClient.auth.signOut();
+        } catch (err) {
+            console.error('로그아웃 오류:', err);
+        }
         sessionStorage.removeItem('isAdminLoggedIn');
-        checkLogin();
+        adminPanelInitialized = false;
+        showLoginScreen();
+    });
+
+    // 세션이 만료되거나 로그아웃되면 관리자 화면을 즉시 닫음
+    window.supabaseClient.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_OUT' || !session) {
+            adminPanelInitialized = false;
+            showLoginScreen();
+        }
     });
 
     // 탭 바가 가로로 스크롤되는 화면에서 선택된 탭이 보이도록 이동

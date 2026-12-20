@@ -59,11 +59,10 @@ const db = {
 
     // 조회수 증가
     async incrementViews(id) {
+      // anon은 직접 UPDATE할 수 없으므로(RLS 잠금) 조회수만 올리는 서버 함수를 쓴다
       const { data, error } = await supabaseClient
-        .from('notices')
-        .update({ views: supabaseClient.sql`views + 1` })
-        .eq('id', id);
-      
+        .rpc('increment_view_count', { p_table: 'notices', p_id: id });
+
       if (error) throw error;
       return data;
     }
@@ -122,11 +121,10 @@ const db = {
 
     // 조회수 증가
     async incrementViews(id) {
+      // anon은 직접 UPDATE할 수 없으므로(RLS 잠금) 조회수만 올리는 서버 함수를 쓴다
       const { data, error } = await supabaseClient
-        .from('gallery')
-        .update({ views: supabaseClient.sql`views + 1` })
-        .eq('id', id);
-      
+        .rpc('increment_view_count', { p_table: 'gallery', p_id: id });
+
       if (error) throw error;
       return data;
     }
@@ -170,11 +168,10 @@ const db = {
 
     // 조회수 증가
     async incrementViews(id) {
+      // anon은 직접 UPDATE할 수 없으므로(RLS 잠금) 조회수만 올리는 서버 함수를 쓴다
       const { data, error } = await supabaseClient
-        .from('jobs')
-        .update({ views: supabaseClient.sql`views + 1` })
-        .eq('id', id);
-      
+        .rpc('increment_view_count', { p_table: 'jobs', p_id: id });
+
       if (error) throw error;
       return data;
     }

@@ -179,17 +179,18 @@ const { error } = await supabase.auth.signOut();
 
 ## 9. 보안 설정
 
-### 9.1 Row Level Security (RLS) 설정
-데이터 보안을 위해 RLS를 활성화하고 정책을 설정하세요:
+### 9.1 관리자 로그인 (Supabase Auth)
+관리자 페이지(`admin.html`)는 Supabase Auth의 이메일/비밀번호 로그인만 사용합니다.
+소스 코드에 아이디/비밀번호를 두지 않습니다.
 
-```sql
--- RLS 활성화
-ALTER TABLE notices ENABLE ROW LEVEL SECURITY;
+1. Supabase 대시보드 > **Authentication > Users** 에서 관리자 이메일/비밀번호 계정을 만듭니다.
+2. **Authentication > Sign In / Providers** 의 Email 설정에서 *Allow new users to sign up* 을 끕니다.
+3. 아래 9.2 SQL을 실행하면서 `admin_users` 테이블에 그 관리자 이메일을 등록합니다.
 
--- 읽기 정책 (모든 사용자가 읽기 가능)
-CREATE POLICY "Allow public read access" ON notices
-  FOR SELECT USING (true);
-```
+### 9.2 Row Level Security (RLS) 설정 — `supabase_rls_fix.sql`
+리포지터리 루트의 **`supabase_rls_fix.sql`** 을 Supabase 대시보드 > **SQL Editor** 에서 실행하세요.
+공개 테이블과 Storage 버킷은 **읽기만 누구나(anon)** 허용하고, **추가·수정·삭제는 `admin_users`에 등록된 관리자 계정만** 허용합니다.
+일반 방문자의 조회수 증가는 `increment_view_count()` 함수로만 처리됩니다.
 
 ## 10. 배포 시 주의사항
 

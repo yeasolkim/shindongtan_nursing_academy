@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>관리자 페이지 - 신동탄간호학원</title>
+  <!-- 검색 엔진에 관리자 페이지가 노출되지 않도록 함 (robots.txt 에서도 막고 있음) -->
+  <meta name="robots" content="noindex, nofollow">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
   <!-- Quill Editor CSS -->
@@ -3828,12 +3830,12 @@
       <form id="login-form">
         <h2>관리자 로그인</h2>
         <div class="form-group">
-            <label for="username">아이디</label>
-            <input type="text" id="username" required>
+            <label for="email">이메일</label>
+            <input type="email" id="email" name="email" autocomplete="username" required>
         </div>
         <div class="form-group">
             <label for="password">비밀번호</label>
-            <input type="password" id="password" required>
+            <input type="password" id="password" name="password" autocomplete="current-password" required>
         </div>
         <button type="submit" class="button-primary">로그인</button>
       </form>
